@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChandaManager Admin System</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --light: #f1f5f9;
+            --dark: #1e293b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        
+        body { display: flex; height: 100vh; background-color: var(--light); }
+
+        /* Sidebar */
+        .sidebar { width: 250px; background-color: var(--dark); color: white; display: flex; flex-direction: column; padding: 20px; transition: 0.3s; }
+        .logo { font-size: 22px; font-weight: bold; margin-bottom: 40px; color: var(--primary); display: flex; align-items: center; gap: 10px;}
+        .menu-item { padding: 15px; cursor: pointer; border-radius: 8px; margin-bottom: 5px; transition: 0.3s; display: flex; align-items: center; }
+        .menu-item:hover, .menu-item.active { background-color: rgba(255,255,255,0.1); border-left: 4px solid var(--primary); }
+        .menu-item i { margin-right: 15px; width: 20px; text-align: center; }
+
+        /* Main Content */
+        .main { flex: 1; padding: 30px; overflow-y: auto; position: relative; }
+        
+        /* Header */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; background: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .year-control { display: flex; align-items: center; gap: 10px; }
+        .year-selector { padding: 8px 15px; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; }
+        
+        /* Admin Login Button */
+        .admin-btn { background: var(--dark); color: white; padding: 8px 15px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .admin-btn.logged-in { background: var(--success); }
+
+        /* Cards */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card h3 { font-size: 14px; color: var(--secondary); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .card .value { font-size: 28px; font-weight: bold; }
+        .text-green { color: var(--success); }
+        .text-red { color: var(--danger); }
+
+        /* Tables & Forms */
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .form-container { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; border-left: 5px solid var(--primary); }
+        /* Hidden by default, shown only to admin */
+        .admin-only { display: none; } 
+        
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+        input, select { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 5px; min-width: 200px; }
+        button { padding: 10px 20px; background-color: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; }
+        button:hover { opacity: 0.9; }
+        button.danger { background-color: var(--danger); padding: 5px 10px; font-size: 12px; }
+        button.icon-btn { padding: 8px 12px; font-size: 14px; background: var(--secondary); }
+
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; margin-top: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background-color: #f8fafc; font-weight: 600; color: var(--dark); }
+        
+        /* Status Badges */
+        .badge { padding: 5px 10px; border-radius: 15px; font-size: 12px; font-weight: bold; }
+        .badge.paid { background: #dcfce7; color: var(--success); }
+        .badge.pending { background: #fee2e2; color: var(--danger); }
+
+        /* Receipt Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .receipt-box { background: white; padding: 30px; width: 400px; border-radius: 10px; text-align: center; border: 2px dashed var(--dark); position: relative; }
+        .close-modal { position: absolute; top: 10px; right: 15px; cursor: pointer; font-size: 20px; }
+
+        @media print {
+            .sidebar, .header, .form-container, .admin-only { display: none !important; }
+            .modal { display: flex !important; position: static; background: none; }
+            .receipt-box { border: 2px solid black; width: 100%; box-shadow: none; }
+        }
+        
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding: 10px; }
+            .menu-item span { display: none; }
+            .menu-item i { margin: 0; font-size: 20px; }
+            .header { flex-direction: column; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo"><i class="fas fa-coins"></i> <span>ChandaPro</span></div>
+        <div class="menu-item active" onclick="showSection('dashboard')"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></div>
+        <div class="menu-item" onclick="showSection('status')"><i class="fas fa-tasks"></i> <span>Collection Status</span></div>
+        <div class="menu-item" onclick="showSection('members')"><i class="fas fa-users"></i> <span>Members</span></div>
+        <div class="menu-item" onclick="showSection('collections')"><i class="fas fa-hand-holding-dollar"></i> <span>Add Chanda</span></div>
+        <div class="menu-item" onclick="showSection('expenses')"><i class="fas fa-file-invoice-dollar"></i> <span>Expenses</span></div>
+    </div>
+
+    <div class="main">
+        <div class="header">
+            <div class="year-control">
+                <strong>Fiscal Year:</strong>
+                <select id="fiscalYear" class="year-selector" onchange="loadData()">
+                    </select>
+                <button class="icon-btn admin-only" onclick="addNewYear()" title="Add New Year"><i class="fas fa-plus"></i></button>
+            </div>
+            
+            <div id="loginBtn" class="admin-btn" onclick="toggleAdmin()">
+                <i class="fas fa-user-lock"></i> <span>Admin Login</span>
+            </div>
+        </div>
+
+        <div id="dashboard" class="section active">
+            <div class="stats-grid">
+                <div class="card">
+                    <h3>Total Collection</h3>
+                    <div class="value text-green">₹ <span id="dash-income">0</span></div>
+                </div>
+                <div class="card">
+                    <h3>Total Expenses</h3>
+                    <div class="value text-red">₹ <span id="dash-expense">0</span></div>
+                </div>
+                <div class="card">
+                    <h3>Current Balance</h3>
+                    <div class="value" style="color: var(--primary)">₹ <span id="dash-balance">0</span></div>
+                </div>
+            </div>
+
+            <div class="card" style="height: 400px;">
+                <canvas id="financeChart"></canvas>
+            </div>
+        </div>
+
+        <div id="status" class="section">
+            <h3><i class="fas fa-door-open"></i> Home-to-Home Collection Status</h3>
+            <p style="color: #666; margin-bottom: 15px;">Track who has paid for the selected year.</p>
+            <table id="status-table">
+                <thead><tr><th>Member Name</th><th>Phone</th><th>Status</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div id="members" class="section">
+            <div class="form-container admin-only">
+                <h3>Add New Member</h3>
+                <div class="form-row">
+                    <input type="text" id="mem-name" placeholder="Full Name (e.g., Rahul - Block A)">
+                    <input type="text" id="mem-phone" placeholder="Phone Number">
+                    <button onclick="addMember()">Add Member</button>
+                </div>
+            </div>
+            <h3>Member List</h3>
+            <table id="members-table">
+                <thead><tr><th>Name</th><th>Phone</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div id="collections" class="section">
+            <div class="form-container admin-only">
+                <h3>Record Collection (Income)</h3>
+                <div class="form-row">
+                    <select id="col-member">
+                        <option value="">Select Member</option>
+                    </select>
+                    <input type="text" id="col-source" placeholder="Or type Source (e.g. Anonymous)">
+                </div>
+                <div class="form-row">
+                    <input type="number" id="col-amount" placeholder="Amount (₹)">
+                    <input type="text" id="col-desc" placeholder="Note (Optional)">
+                    <button onclick="addCollection()">Save & Receipt</button>
+                </div>
+            </div>
+            <h3>Collection History</h3>
+            <table id="collection-table">
+                <thead><tr><th>Date</th><th>Source</th><th>Amount</th><th>Receipt</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div id="expenses" class="section">
+            <div class="form-container admin-only">
+                <h3>Record Expense</h3>
+                <div class="form-row">
+                    <input type="text" id="exp-item" placeholder="Item Name">
+                    <select id="exp-cat">
+                        <option value="Food">Food</option>
+                        <option value="Decoration">Decoration</option>
+                        <option value="Logistics">Logistics</option>
+                        <option value="Pooja">Pooja Items</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <input type="number" id="exp-amount" placeholder="Amount (₹)">
+                    <button onclick="addExpense()" class="danger">Record Expense</button>
+                </div>
+            </div>
+            <h3>Expense History</h3>
+            <table id="expense-table">
+                <thead><tr><th>Date</th><th>Item</th><th>Category</th><th>Amount</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="receiptModal" class="modal">
+        <div class="receipt-box">
+            <span class="close-modal" onclick="closeReceipt()">&times;</span>
+            <h2 style="color:var(--primary)">PAYMENT RECEIPT</h2>
+            <hr style="margin: 15px 0">
+            <p style="text-align:left; margin-bottom:5px;"><strong>Date:</strong> <span id="rec-date"></span></p>
+            <p style="text-align:left; margin-bottom:5px;"><strong>Receipt #:</strong> <span id="rec-id"></span></p>
+            <br>
+            <p>Received with thanks from:</p>
+            <h3 id="rec-name" style="margin: 10px 0; font-size: 22px;"></h3>
+            <p>The sum of:</p>
+            <h2 style="color: var(--success); margin: 10px 0;">₹ <span id="rec-amount"></span></h2>
+            <p>Towards: <strong>Fiscal Year <span id="rec-year"></span></strong></p>
+            <br>
+            <p style="font-size: 12px; color: grey;">Authorized Signature</p>
+            <br>
+            <button onclick="window.print()">Print / Save PDF</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DATA STORAGE & SETUP ---
+        let data = JSON.parse(localStorage.getItem('chandaDataV2')) || {
+            years: ['2025', '2026'],
+            members: [],
+            collections: [],
+            expenses: []
+        };
+
+        let isAdmin = false;
+        let chartInstance = null;
+        const ADMIN_PASS = "admin123"; // CHANGE THIS PASSWORD IF NEEDED
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderYearOptions();
+            loadData();
+            checkAdminUI();
+        });
+
+        function saveData() {
+            localStorage.setItem('chandaDataV2', JSON.stringify(data));
+            loadData();
+        }
+
+        // --- 2. AUTHENTICATION ---
+        function toggleAdmin() {
+            if (!isAdmin) {
+                let pass = prompt("Enter Admin Password:");
+                if (pass === ADMIN_PASS) {
+                    isAdmin = true;
+                    alert("Logged in as Admin");
+                    document.getElementById('loginBtn').innerHTML = '<i class="fas fa-user-check"></i> Logout';
+                    document.getElementById('loginBtn').classList.add('logged-in');
+                } else {
+                    alert("Wrong Password");
+                }
+            } else {
+                isAdmin = false;
+                document.getElementById('loginBtn').innerHTML = '<i class="fas fa-user-lock"></i> Admin Login';
+                document.getElementById('loginBtn').classList.remove('logged-in');
+            }
+            checkAdminUI();
+        }
+
+        function checkAdminUI() {
+            const adminElements = document.querySelectorAll('.admin-only');
+            adminElements.forEach(el => {
+                el.style.display = isAdmin ? 'block' : 'none';
+            });
+            // Also refresh tables to show/hide delete buttons
+            loadData();
+        }
+
+        // --- 3. YEAR MANAGEMENT ---
+        function renderYearOptions() {
+            const select = document.getElementById('fiscalYear');
+            const currentVal = select.value;
+            select.innerHTML = '';
+            data.years.forEach(y => {
+                let opt = document.createElement('option');
+                opt.value = y;
+                opt.innerText = y;
+                select.appendChild(opt);
+            });
+            if(currentVal) select.value = currentVal;
+        }
+
+        function addNewYear() {
+            let newYear = prompt("Enter new Fiscal Year (e.g., 2027-28):");
+            if(newYear && !data.years.includes(newYear)) {
+                data.years.push(newYear);
+                saveData();
+                renderYearOptions();
+                document.getElementById('fiscalYear').value = newYear;
+                loadData();
+            }
+        }
+
+        // --- 4. NAVIGATION ---
+        function showSection(id) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+            if(id === 'dashboard') updateChart();
+        }
+
+        // --- 5. CORE LOGIC ---
+        function loadData() {
+            const year = document.getElementById('fiscalYear').value;
+            
+            // 5a. Populate Member Dropdown
+            const memberSelect = document.getElementById('col-member');
+            memberSelect.innerHTML = '<option value="">Select Member (Registered)</option>';
+            data.members.forEach(m => {
+                let opt = document.createElement('option');
+                opt.value = m.name;
+                opt.innerText = m.name;
+                memberSelect.appendChild(opt);
+            });
+
+            // 5b. Render Members Table
+            const memTable = document.querySelector('#members-table tbody');
+            memTable.innerHTML = '';
+            data.members.forEach((m, index) => {
+                let deleteBtn = isAdmin ? `<button class="danger" onclick="deleteItem('members', ${index})"><i class="fas fa-trash"></i></button>` : '';
+                memTable.innerHTML += `<tr><td>${m.name}</td><td>${m.phone}</td><td>${deleteBtn}</td></tr>`;
+            });
+
+            // 5c. Collections & Collections Status
+            const filteredCols = data.collections.filter(c => c.year === year);
+            const colTable = document.querySelector('#collection-table tbody');
+            const statusTable = document.querySelector('#status-table tbody');
+            
+            colTable.innerHTML = '';
+            statusTable.innerHTML = '';
+            let totalInc = 0;
+
+            // Render Collection History
+            filteredCols.forEach((c) => {
+                totalInc += parseFloat(c.amount);
+                colTable.innerHTML += `
+                    <tr>
+                        <td>${c.date}</td>
+                        <td>${c.source}</td>
+                        <td class="text-green">₹${c.amount}</td>
+                        <td><button class="icon-btn" onclick="showReceipt('${c.source}', '${c.amount}', '${c.date}', '${c.year}', '${c.id}')"><i class="fas fa-receipt"></i></button></td>
+                    </tr>`;
+            });
+
+            // Render Status (Home to Home)
+            data.members.forEach(m => {
+                // Check if this member has paid in the selected year
+                const payment = filteredCols.find(c => c.source === m.name);
+                let statusHtml = '';
+                if(payment) {
+                    statusHtml = `<span class="badge paid">PAID (₹${payment.amount})</span>`;
+                } else {
+                    statusHtml = `<span class="badge pending">PENDING</span>`;
+                }
+                statusTable.innerHTML += `<tr><td>${m.name}</td><td>${m.phone}</td><td>${statusHtml}</td></tr>`;
+            });
+
+            // 5d. Expenses
+            const filteredExps = data.expenses.filter(e => e.year === year);
+            const expTable = document.querySelector('#expense-table tbody');
+            expTable.innerHTML = '';
+            let totalExp = 0;
+            filteredExps.forEach((e, index) => {
+                totalExp += parseFloat(e.amount);
+                let deleteBtn = isAdmin ? `<button class="danger" onclick="deleteExpense('${e.id}')"><i class="fas fa-trash"></i></button>` : '';
+                expTable.innerHTML += `<tr><td>${e.date}</td><td>${e.item}</td><td>${e.category}</td><td class="text-red">₹${e.amount}</td><td>${deleteBtn}</td></tr>`;
+            });
+
+            // 5e. Dashboard Stats
+            document.getElementById('dash-income').innerText = totalInc;
+            document.getElementById('dash-expense').innerText = totalExp;
+            document.getElementById('dash-balance').innerText = totalInc - totalExp;
+            
+            updateChart(totalInc, totalExp);
+        }
+
+        // --- 6. ACTIONS ---
+        function addMember() {
+            const name = document.getElementById('mem-name').value;
+            const phone = document.getElementById('mem-phone').value;
+            if(!name) return alert('Name required');
+            data.members.push({ name, phone });
+            document.getElementById('mem-name').value = '';
+            document.getElementById('mem-phone').value = '';
+            saveData();
+            alert('Member Added!');
+        }
+
+        function addCollection() {
+            const member = document.getElementById('col-member').value;
+            const sourceInput = document.getElementById('col-source').value;
+            const amount = document.getElementById('col-amount').value;
+            const year = document.getElementById('fiscalYear').value;
+
+            const finalSource = member ? member : sourceInput;
+
+            if(!finalSource || !amount) return alert('Enter source and amount.');
+
+            const newCol = {
+                id: Date.now(),
+                source: finalSource,
+                amount: parseFloat(amount),
+                desc: document.getElementById('col-desc').value,
+                date: new Date().toLocaleDateString(),
+                year: year
+            };
+
+            data.collections.push(newCol);
+            document.getElementById('col-amount').value = '';
+            document.getElementById('col-source').value = '';
+            saveData();
+            
+            showReceipt(newCol.source, newCol.amount, newCol.date, newCol.year, newCol.id);
+        }
+
+        function addExpense() {
+            const item = document.getElementById('exp-item').value;
+            const cat = document.getElementById('exp-cat').value;
+            const amount = document.getElementById('exp-amount').value;
+            const year = document.getElementById('fiscalYear').value;
+
+            if(!item || !amount) return alert('Details required');
+
+            data.expenses.push({
+                id: Date.now(),
+                item,
+                category: cat,
+                amount: parseFloat(amount),
+                date: new Date().toLocaleDateString(),
+                year: year
+            });
+
+            document.getElementById('exp-item').value = '';
+            document.getElementById('exp-amount').value = '';
+            saveData();
+        }
+
+        function deleteItem(type, index) {
+            if(confirm('Are you sure you want to delete this?')) {
+                data[type].splice(index, 1);
+                saveData();
+            }
+        }
+        
+        function deleteExpense(id) {
+             if(confirm('Delete this expense?')) {
+                data.expenses = data.expenses.filter(e => e.id != id);
+                saveData();
+            }
+        }
+
+        // --- 7. CHART ---
+        function updateChart(income, expense) {
+            const ctx = document.getElementById('financeChart').getContext('2d');
+            if(chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Income', 'Expenses', 'Balance'],
+                    datasets: [{
+                        data: [income, expense, (income-expense)],
+                        backgroundColor: ['#22c55e', '#ef4444', '#2563eb'],
+                        borderWidth: 1
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // --- 8. RECEIPT ---
+        function showReceipt(name, amount, date, year, id) {
+            document.getElementById('rec-name').innerText = name;
+            document.getElementById('rec-amount').innerText = amount;
+            document.getElementById('rec-date').innerText = date;
+            document.getElementById('rec-year').innerText = year;
+            document.getElementById('rec-id').innerText = id.toString().slice(-6); // Short ID
+            document.getElementById('receiptModal').style.display = 'flex';
+        }
+
+        function closeReceipt() {
+            document.getElementById('receiptModal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
